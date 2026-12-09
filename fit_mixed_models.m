@@ -7,6 +7,8 @@ function fit_mixed_models
 %   Common rules
 %     Unit of analysis  single choice trials; trials with tied ratings are excluded.
 %     Predictors        ASRS, BIS, BAS and SSS-AE z-standardized across participants;
+%                       BAS subscales (Drive, Reward Responsiveness, Fun Seeking)
+%                       z-standardized across participants (Model 5b);
 %                       actual rating difference z-standardized across trials (Model 2);
 %                       distance effects-coded as two numeric columns
 %                         C_far    : far = 1, medium = 0, near = -1
@@ -30,6 +32,9 @@ function fit_mixed_models
 %     Model 3   Consistent ~ distance + ASRS, trials with rating diff. = 1    (Table 3)
 %     Model 4   Model 1 + sex                                                 (Table S1)
 %     Model 5   Model 1 + BIS + BAS + SSS-AE                                  (Table S1)
+%     Model 5b  Model 1 + BIS + BAS subscales + SSS-AE                        (Table S1)
+%               (Drive, Reward Responsiveness and Fun Seeking instead of the BAS total;
+%               fitted only if these columns are in Questionnaire.xlsx)
 %     LMM rating difference  Diff (points) ~ distance + ASRS + ASRS x distance (Table 4)
 %     LMM log RT             log(RT) ~ distance + ASRS + ASRS x distance       (Table 4)
 %
@@ -66,6 +71,14 @@ fprintf('fit_mixed_models  %s\n\n', datestr(now));
 
 %% ---- data -----------------------------------------------------------------
 Q = read_questionnaire(CFG.questFile, CFG.questSheet);
+hasSub = all(ismember({'Drive', 'RewRes', 'FunSeek'}, Q.Properties.VariableNames));
+if hasSub
+    bad = Q.BAS ~= Q.Drive + Q.RewRes + Q.FunSeek;
+    if any(bad); warning('BAS differs from Drive + Rew Res + Fun Seek for: %s', strjoin(Q.ID(bad)', ', ')); end
+else
+    fprintf('BAS subscale columns (Drive, Rew Res, Fun Seek) not found - Model 5b will be skipped.\n\n');
+    Q.Drive = nan(height(Q), 1); Q.RewRes = nan(height(Q), 1); Q.FunSeek = nan(height(Q), 1);
+end
 idDigits = regexprep(Q.ID, '\D', '');
 files = dir(fullfile(CFG.trialDir, CFG.trialPattern));
 if isempty(files); error('No files matching %s in %s', CFG.trialPattern, CFG.trialDir); end
@@ -84,7 +97,9 @@ for f = 1:numel(files)
     S = table(repmat(Q.ID(qi), n, 1), to_cellstr(P.Category), P.(CFG.condVar), P.Consistensy, P.Distance, P.rt, ...
         repmat(Q.ASRS_Total(qi), n, 1), repmat(Q.BIS(qi), n, 1), repmat(Q.BAS(qi), n, 1), ...
         repmat(Q.SSS_Total(qi), n, 1), repmat(Q.Sex(qi), n, 1), ...
-        'VariableNames', {'Subj','Category','Label','ConsCode','Diff','RT','ASRS','BIS','BAS','SSS','Sex'});
+        repmat(Q.Drive(qi), n, 1), repmat(Q.RewRes(qi), n, 1), repmat(Q.FunSeek(qi), n, 1), ...
+        'VariableNames', {'Subj','Category','Label','ConsCode','Diff','RT','ASRS','BIS','BAS','SSS','Sex', ...
+        'Drive','RewRes','FunSeek'});
     D = [D; S]; %#ok<AGROW>
 end
 fprintf('Participants: %d, trials: %d\n', numel(unique(D.Subj)), height(D));
@@ -101,6 +116,11 @@ M.ASRS_z = zSubj(M, 'ASRS');
 M.BIS_z  = zSubj(M, 'BIS');
 M.BAS_z  = zSubj(M, 'BAS');
 M.SSS_z  = zSubj(M, 'SSS');
+if hasSub
+    M.Drive_z   = zSubj(M, 'Drive');
+    M.RewRes_z  = zSubj(M, 'RewRes');
+    M.FunSeek_z = zSubj(M, 'FunSeek');
+end
 M.SexF   = 0.5 * strcmp(M.Sex, 'F') - 0.5 * strcmp(M.Sex, 'M');
 M.Diff_z = (M.Diff - mean(M.Diff)) ./ std(M.Diff);
 M.ASRSxFar    = M.ASRS_z .* M.C_far;
@@ -145,6 +165,15 @@ R = runModel(R, 'Model 4', M, 'Consistent', fx, ranCond, ranInt, true, ...
 fx = [dist, {'ASRS_z'}, intx, {'BIS_z', 'BAS_z', 'SSS_z'}];
 R = runModel(R, 'Model 5', M, 'Consistent', fx, ranCond, ranInt, true, ...
     {'ASRS', {'ASRS_z'}; 'BIS', {'BIS_z'}; 'BAS', {'BAS_z'}; 'SSS-AE', {'SSS_z'}});
+
+%% ---- Model 5b: Model 1 + BIS, BAS subscales, SSS-AE --------------------------------
+% Run only if the BAS subscale columns are present in Questionnaire.xlsx.
+if hasSub
+    fx = [dist, {'ASRS_z'}, intx, {'BIS_z', 'Drive_z', 'RewRes_z', 'FunSeek_z', 'SSS_z'}];
+    R = runModel(R, 'Model 5b', M, 'Consistent', fx, ranCond, ranInt, true, ...
+        {'ASRS', {'ASRS_z'}; 'BIS', {'BIS_z'}; 'BAS Drive', {'Drive_z'}; ...
+         'BAS Reward Responsiveness', {'RewRes_z'}; 'BAS Fun Seeking', {'FunSeek_z'}; 'SSS-AE', {'SSS_z'}});
+end
 
 %% ---- LMM: actual rating difference (points) ----------------------------------------
 fx = [dist, {'ASRS_z'}, intx];
@@ -316,8 +345,9 @@ function Q = read_questionnaire(file, sheet)
 %   contains both 'ID' and 'ASRS'; columns are then selected by header name:
 %     ID, Age, Sex (F/M), BIS, BAS, SSS (SSS-AE total),
 %     A (ASRS Part A), B (ASRS Part B), ASRS (ASRS total)
-%   Optional subscale columns (Drive, Rew Res, Fun Seek, TAS, Dis, ES) are read
-%   if present. If TAS, Dis and ES are present, their sum is checked against SSS.
+%   Subscale columns (Drive, Rew Res, Fun Seek, TAS, Dis, ES) are read if
+%   present; Model 5b is fitted only if the BAS subscale columns are present.
+%   If TAS, Dis and ES are present, their sum is checked against SSS.
 
 [~, ~, raw] = xlsread(file, sheet);
 raw(cellfun(@(x) isnumeric(x) && isscalar(x) && isnan(x), raw)) = {''};
