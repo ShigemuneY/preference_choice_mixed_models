@@ -1,0 +1,38 @@
+# preference_choice_mixed_models v1.1.0 - BAS Subscale Sensitivity Analysis
+
+This release adds a sensitivity analysis in which the three BAS subscales are entered instead of the BAS total score. All other models and their results are unchanged from v1.0.0.
+
+## New Features
+- Model 5b: Adds BIS, the three BAS subscales (Drive, Reward Responsiveness and Fun Seeking) and SSS-AE scores to Model 1 as covariates, with each term tested by a likelihood-ratio test (Table S1)
+- Model 5b is fitted only if the BAS subscale columns (Drive, Rew Res, Fun Seek) are present in Questionnaire.xlsx; otherwise it is skipped and all other models run as in v1.0.0
+- Score check: Warns if the BAS total score differs from the sum of the three subscale scores for any participant
+
+## Changes
+- fit_mixed_models.m: Model 5b added; the BAS subscale scores are z-standardized across participants
+- Questionnaire.xlsx: No new required columns; the BAS subscale columns are optional
+- summarize_participants.m: No changes
+
+## Script Components
+- summarize_participants.m: Participant-level summary
+- fit_mixed_models.m: Mixed-effects models
+
+## Technical Specifications
+- Requires MATLAB R2017b or later and the Statistics and Machine Learning Toolbox
+- 72 choice trials per participant (24 far-distance, 24 medium-distance and 24 near-distance pairs)
+- Trials with tied ratings are excluded
+- GLMM: binomial distribution, logit link, Laplace approximation
+- LMM: maximum likelihood
+- Distance effects-coded; questionnaire scores z-standardized across participants
+- Random effects: by-participant intercepts and slopes, by-category intercepts
+- Coefficients reported with Wald 95% confidence intervals
+- No external functions required
+
+## Documentation
+- Complete documentation available in README
+- Detailed parameter settings in the scripts
+- Input/output file specifications included
+
+## License
+Released under MIT License
+
+Note: This software is currently associated with a paper under review.
