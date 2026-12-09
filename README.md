@@ -12,7 +12,7 @@ The scripts perform the following analyses:
 2. Assign the distance conditions (far, medium, near) and exclude trials with tied ratings
 3. Compute participant-level descriptive measures for each distance condition (consistency, actual rating difference, response time, number of analysed trials)
 4. Compute rating-spread indices (within-category SD and between-category SD of the preference ratings)
-5. Fit trial-level GLMMs of preference-choice consistency (Models 1-5)
+5. Fit trial-level GLMMs of preference-choice consistency (Models 1-5, and Model 5b if the BAS subscale scores are provided)
 6. Fit LMMs of the actual rating difference and log response time
 7. Test fixed effects with likelihood-ratio tests and save the results to Excel files
 
@@ -65,6 +65,7 @@ The data are available from the corresponding author upon reasonable request. Th
   - BIS, BAS: BIS and BAS scale scores
   - SSS: SSS-AE total score
 - Optional columns (read if present): Drive, Rew Res, Fun Seek (BAS subscales); TAS, Dis, ES (SSS-AE subscales)
+- Model 5b (BAS subscales instead of the BAS total) is fitted only if Drive, Rew Res and Fun Seek are present; otherwise it is skipped
 
 ## Usage
 
@@ -94,7 +95,7 @@ The following parameters can be adjusted in the SETTINGS block at the top of eac
 - Trials in which the two items had identical ratings are excluded
 - Consistency (1/0) is analysed with binomial GLMMs (logit link, Laplace approximation); the actual rating difference and log response time are analysed with LMMs (maximum likelihood)
 - Distance is effects-coded: C_far = far 1, medium 0, near -1; C_medium = far 0, medium 1, near -1
-- ASRS, BIS, BAS and SSS-AE scores are z-standardized across participants; sex is coded female +0.5, male -0.5
+- ASRS, BIS, BAS (total and subscale) and SSS-AE scores are z-standardized across participants; sex is coded female +0.5, male -0.5
 - Random effects: by-participant random intercepts and slopes for the within-participant predictor, and by-category random intercepts; if a model does not converge, it is refitted with intercepts only (reported in the ModelInfo sheet)
 - Fixed effects are tested with likelihood-ratio tests; the two distance terms and the two interaction terms are tested jointly
 - Coefficients are reported with Wald 95% confidence intervals
